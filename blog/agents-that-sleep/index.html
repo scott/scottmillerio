@@ -1,0 +1,111 @@
+<html lang="en">
+  <head>
+    <title>My Agents Sleep When Nobody Is Talking to Them - Scott Miller</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+
+  <body class="font-mono" style="background-image:url('../../topo.png');">
+    <div class="max-w-3xl mx-auto px-4 py-10 md:py-16">
+      <header class="mb-8">
+        <a href="../" class="text-sm hover:underline">&larr; back to blog</a>
+        <h1 class="text-2xl font-bold mt-4 mb-1">My Agents Sleep When Nobody Is Talking to Them</h1>
+        <div class="text-sm text-neutral-700">November 30, 2026</div>
+        <p class="mt-2 text-neutral-800">Why I give every agent its own small machine that pauses when idle, what I measured when it wakes back up, and the one mistake that would keep them all awake.</p>
+      </header>
+
+      <article class="bg-white/90 shadow rounded-lg p-6 md:p-8 space-y-4 max-w-prose mx-auto">
+<p>Most of my agents do nothing most of the day.</p>
+<p>That sounds like a complaint, but it is the most important fact about how I host them. A personal agent gets a burst of work when I ask it something or when one of its routines fires, and then it sits there. If I give each one an always-on server, I am paying around the clock for something that works a few minutes at a time. If I cram them all onto one shared box to save money, their files, memory, and settings start bleeding into each other.</p>
+<p>So for castbot, the small web UI I am building to chat with my Cast agents, I went the other way. Every agent gets its own microVM, and every microVM goes to sleep when nobody is talking to it.</p>
+<h2>One machine per agent</h2>
+<p>The rule is simple: one agent, one machine. I did not start there out of purity. I got there because of how the Cast runtime works.</p>
+<p>The runtime is one agent per process. Each agent's environment and settings are fixed at the machine level. Its memory lives on that machine's disk. If I wanted several agents to share one VM, I would need a multi-agent runtime, and I would be mixing different agents' files and memory in one place. That is exactly the kind of thing I do not want to debug at midnight.</p>
+<p>One machine per agent also makes isolation boring in the good way. If an agent does something weird, the blast radius is its own disk. Deleting an agent means deleting a machine. Looking at an agent means looking at one machine's logs and files, not grepping a shared host for the right process.</p>
+<p>The catch, of course, is cost. Ten always-on machines cost ten times what one does. That is where sleeping comes in.</p>
+<h2>Idle agents should cost storage, not compute</h2>
+<p>The microVMs I use pause themselves after an idle timeout. A paused machine keeps its disk, so the agent's memory and files are still there, but it stops burning compute. The next request to the machine wakes it up automatically.</p>
+<p>That changes the math. The goal for castbot is that ten agents cost about what one always-on server would, because at any given moment almost all of them are asleep. An idle agent should cost me storage, not compute.</p>
+<p>I pick a short default idle timeout and let each agent override it. An agent I chat with in long sessions can stay up a bit longer. One that only runs a morning routine can go back to sleep quickly.</p>
+<h2>I measured the wake-up before building on it</h2>
+<p>The obvious worry with sleeping agents is that waking them up feels slow. If I send a message and stare at a spinner for most of a minute, the whole design is wrong no matter how cheap it is.</p>
+<p>Cast's own client code is written pessimistically here. It allows for a wake to take a while and retries through errors while the machine comes back. So before writing the real product, I had an agent run a small probe against a throwaway microVM with a tiny test image, then delete it.</p>
+<p>The numbers from that probe:</p>
+<ul>
+<li>From create to the first successful HTTP response took about 8.3 seconds.</li>
+<li>Resuming from pause was the part I cared about. Over 10 pause and resume cycles, the median was about 0.46 seconds, with the slowest at 0.58 seconds, and not a single error response during any wake.</li>
+<li>A streaming response stayed open for the full 110 second test window without the edge cutting it.</li>
+</ul>
+<p>A later live test with the real Cast image took 16 seconds from create to running with a published hostname. That is a one time cost when an agent is born, so I can live with it.</p>
+<p>Half a second to wake means the user experience question mostly goes away. The UI only shows a "waking" state if a wake takes longer than a second, and I kept the retry loop as a fallback instead of the normal path. I also wrote down what I have not measured yet, like resume after a long auto-pause with the real image, instead of assuming the tiny image numbers carry over.</p>
+<h2>The mistake that keeps every agent awake</h2>
+<p>Here is the part that is easy to get wrong. If waking is triggered by any request, then anything that pings the machine wakes it.</p>
+<p>The natural instinct when you build a dashboard is to add a health check. Every so often, hit each agent and show a green dot if it answers. Do that here and every agent is awake all the time, and the sleeping design quietly turns into ten always-on servers with extra steps.</p>
+<p>So castbot never health checks the agent endpoints. Status comes from the cloud provider's API, which can tell me whether a machine is running, paused, or failed without touching it. The same rule applies elsewhere. When an agent's chat history needs to sync back to the control plane, castbot catches up the next time the agent is awake anyway. It never wakes a paused machine just to sync.</p>
+<p>I think this generalizes. Anything that scales to zero has a long list of innocent looking things that keep it from ever reaching zero: health checks, metrics scrapers, keepalives, background syncs. The design is only as cheap as the noisiest thing that touches it.</p>
+<h2>Streams that survive a nap</h2>
+<p>The other piece is making sure a sleeping or flaky connection never loses work. A run in castbot lives on the server, not in the browser tab. Every event from the agent gets appended to a log with a sequence number and then fanned out to whoever is watching. If my phone goes to sleep or I reload the page, the browser picks up where it left off. If the stream to the agent gets cut, the server reconnects from the last offset.</p>
+<p>I tested that path locally with a proxy that deliberately cuts every response at 15 seconds. A 60 second reply has to arrive intact through the cuts and a browser reload. The run outlives the browser, and the agent can nap between runs without anyone noticing.</p>
+<h2>Why this matters for agents in general</h2>
+<p>This is a big part of why I care about how agents get deployed, which is also the story behind CastAgent: creating and deploying an agent should feel easy, and Cast deploys to third-party microVM providers instead of running its own machines. Once each agent is a small machine that sleeps, having a lot of them stops being expensive or scary. You can give one agent your inbox, another your calendar, another a single side project, and keep them apart.</p>
+<p>Agents that are always on make sense for agents that are always working. Mine mostly are not. Letting them sleep, and being strict about what is allowed to wake them, is what makes running a whole team of them on a personal budget feel normal.</p>
+<p>These are my own views and my own side project, not my employer's.</p>
+      </article>
+
+      <section class="mt-10 bg-white/90 shadow rounded-lg p-6 md:p-8 max-w-prose mx-auto">
+        <h2 class="text-sm font-bold text-neutral-700 mb-3">More posts</h2>
+        <ul id="more-posts" class="space-y-2 text-sm"></ul>
+      </section>
+
+      <footer class="mt-10 flex items-center justify-center space-x-6 text-xs text-neutral-700">
+        <a href="https://github.com/scott" class="flex items-center space-x-1 hover:underline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+          </svg>
+          <span>GitHub</span>
+        </a>
+        <a href="https://linkedin.com/in/optimizeit" class="flex items-center space-x-1 hover:underline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854V1.146zm4.943 12.248V6.169H2.542v7.225h2.401zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248-.822 0-1.359.54-1.359 1.248 0 .694.521 1.248 1.327 1.248h.016zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016a5.54 5.54 0 0 1 .016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225h2.4z" />
+          </svg>
+          <span>LinkedIn</span>
+        </a>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        var list = document.getElementById('more-posts');
+        if (!list) return;
+
+        var parts = window.location.pathname.split('/').filter(function (p) { return p.length > 0; });
+        var last = parts[parts.length - 1];
+        var currentSlug = (last === 'index.html' ? parts[parts.length - 2] : last) || '';
+
+        fetch('../posts.json')
+          .then(function (r) { return r.json(); })
+          .then(function (posts) {
+            var others = posts.filter(function (p) { return p.slug !== currentSlug; }).slice(0, 5);
+            if (others.length === 0) {
+              list.parentElement.style.display = 'none';
+              return;
+            }
+            list.innerHTML = others.map(function (post) {
+              var date = new Date(post.date + 'T00:00:00').toLocaleDateString('en-US', {
+                year: 'numeric', month: 'long', day: 'numeric'
+              });
+              return (
+                '<li class="flex items-baseline space-x-2">' +
+                  '<a href="../' + post.slug + '/" class="hover:underline">' + post.title + '</a>' +
+                  '<span class="text-neutral-600">&middot;</span>' +
+                  '<span class="text-neutral-600">' + date + '</span>' +
+                '</li>'
+              );
+            }).join('');
+          })
+          .catch(function () { list.parentElement.style.display = 'none'; });
+      })();
+    </script>
+  </body>
+</html>

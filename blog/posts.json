@@ -1,5 +1,11 @@
 [
   {
+    "slug": "agents-that-sleep",
+    "title": "My Agents Sleep When Nobody Is Talking to Them",
+    "date": "2026-11-30",
+    "description": "Why I give every agent its own small machine that pauses when idle, what I measured when it wakes back up, and the one mistake that would keep them all awake."
+  },
+  {
     "slug": "agents-get-a-narrow-door",
     "title": "My Agent Can Draft Posts. It Cannot Publish Them.",
     "date": "2026-11-04",
