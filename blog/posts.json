@@ -1,5 +1,11 @@
 [
   {
+    "slug": "measured-estimate-unknown",
+    "title": "Every Number in My Agent's Plans Is Measured, ESTIMATE, or UNKNOWN",
+    "date": "2026-12-03",
+    "description": "Agents write confident plans full of numbers, so I make every number carry a label for where it came from, and I let a one-cent probe settle the ones that matter before any code gets written."
+  },
+  {
     "slug": "agents-get-a-narrow-door",
     "title": "My Agent Can Draft Posts. It Cannot Publish Them.",
     "date": "2026-11-04",
