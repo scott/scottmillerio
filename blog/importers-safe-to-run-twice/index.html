@@ -1,0 +1,100 @@
+<html lang="en">
+  <head>
+    <title>Every Importer in My Dashboard Is Safe to Run Twice - Scott Miller</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+
+  <body class="font-mono" style="background-image:url('../../topo.png');">
+    <div class="max-w-3xl mx-auto px-4 py-10 md:py-16">
+      <header class="mb-8">
+        <a href="../" class="text-sm hover:underline">&larr; back to blog</a>
+        <h1 class="text-2xl font-bold mt-4 mb-1">Every Importer in My Dashboard Is Safe to Run Twice</h1>
+        <div class="text-sm text-neutral-700">December 7, 2026</div>
+        <p class="mt-2 text-neutral-800">Agents retry, rerun, and pass the wrong file, so the importers in my X dashboard either write everything or nothing, never double count, and say exactly what they expected when the input is wrong.</p>
+      </header>
+
+      <article class="bg-white/90 shadow rounded-lg p-6 md:p-8 space-y-4 max-w-prose mx-auto">
+<p>The command an agent is most likely to run twice is the one you assumed would run once.</p>
+<p>I learned to design around that while building xstats, the small self-hosted dashboard I use to track my X accounts. Most of its data comes from a daily snapshot, but I also wanted older history in it. So it grew two importers: one for the X data archive and one for the CSV files you can export from X Analytics. I built both with a coding agent, and I expect an agent to be the thing that runs them most of the time.</p>
+<p>That changes what a good importer looks like. A person runs an import, watches it, and remembers that they ran it. An agent gets interrupted, loses the thread, retries after a timeout, or picks up a task in a fresh session with no memory of the last attempt. It will also cheerfully hand your importer the wrong file. So I gave every import in xstats three rules.</p>
+<h2>Rule one: running it again changes nothing</h2>
+<p>The archive import keeps one row per post. Import the same archive a second time and it does not update that row and does not insert another one. The analytics import works the same way from the other side. It only fills counts that are missing, and a later file does not replace a count that is already stored. The README says it plainly: a second run reports 0 updates.</p>
+<p>That last part matters more than it looks. &#34;0 updates&#34; is a result an agent can read and report. If a rerun quietly re-wrote every row with the same values, the output would look like real work, and I would have no way to tell from a transcript whether the import did anything new. A rerun that says it did nothing is the most honest output an importer can give.</p>
+<p>The alternative is the bug everyone has hit at least once: the chart that suddenly shows double the likes because something ran twice. With an agent in the loop that is not an edge case. It is Tuesday.</p>
+<h2>Rule two: all or nothing</h2>
+<p>If the archive has a missing required field, a value of the wrong JSON type, or a file that does not start the way the format says it should, the import fails and writes nothing. Not the first half of the posts. Nothing.</p>
+<p>Partial writes are where agent workflows get messy. An agent sees an error, tries to fix it, and runs the import again. If the first attempt left half the data behind, the second attempt is now running against a state nobody planned for. Whatever happens next depends on details neither of us is looking at. When a failed run leaves the database exactly as it was, the retry is a clean retry. The agent can fail as many times as it needs to and the only thing that ever lands is a complete import.</p>
+<h2>Rule three: the error says what it expected</h2>
+<p>A failure that just says &#34;invalid input&#34; sends an agent off guessing. So the errors are written for whoever has to fix the input next.</p>
+<p>The archive import names the file, the item, and the field that broke. The analytics import picks which export it is looking at from the header row, matching columns by name so their order does not matter. If the header matches neither export, or a required column is missing, it exits non-zero and lists the columns it found next to the columns it expected.</p>
+<p>That is the whole fix in one message. An agent reading &#34;found these, expected these&#34; can usually tell in one step that it exported the wrong report, or grabbed the wrong file from Downloads. It does not need to open the source to figure out what the importer wanted.</p>
+<h2>Live data wins, and unknown stays unknown</h2>
+<p>Two smaller decisions came out of the same thinking.</p>
+<p>First, the sources have a pecking order. Rows from a daily snapshot are tagged <code>live</code>, and rows from the archive are tagged <code>archive</code>. A post that already has any live snapshot is left completely alone by the archive import. The analytics import can fill a missing impression or reply count on an archive row, but it does not touch a live snapshot. When two importers disagree, I do not want the result to depend on which one ran last. A fixed rule means the order of imports stops mattering, and order is exactly the thing an agent is bad at keeping straight across sessions.</p>
+<p>Second, missing is not zero. The archive does not include impressions or replies, so those are stored as NULL, shown as a dash, and left out of totals. A real <code>impression_count: 0</code> is stored as 0. If the importer had filled the gaps with zeros, my engagement history would look like a cliff every time old posts were mixed in, and nothing in the data would say why.</p>
+<h2>Say what you have not tested</h2>
+<p>There is one line in the xstats README I am glad the agent and I kept: the archive importer has not been checked against a real X archive. The field names come from public documentation of the format.</p>
+<p>That is not a great look for a feature. It is still the right thing to write down. The next agent that runs the import against a real archive should know it is the first real test, and should read any surprise as a bug in the importer, not a problem with the archive. Pretending otherwise just moves the surprise somewhere harder to find.</p>
+<h2>Why this is the agent version of a boring old rule</h2>
+<p>None of this is new. Idempotent jobs, transactions, and good error messages are old advice. What changed for me is who the user is. When I am the one running a script, I can get away with a sharp edge because I remember where it is. An agent does not remember. It reruns, retries, and starts fresh, and the tool has to be safe for that.</p>
+<p>So my test for any command I hand an agent is simple. What happens if it runs twice? What happens if it fails halfway? What does the agent see when the input is wrong? If the answers are &#34;nothing new,&#34; &#34;nothing at all,&#34; and &#34;exactly what was expected,&#34; I stop worrying about the agent and start trusting the tool.</p>
+      </article>
+
+      <section class="mt-10 bg-white/90 shadow rounded-lg p-6 md:p-8 max-w-prose mx-auto">
+        <h2 class="text-sm font-bold text-neutral-700 mb-3">More posts</h2>
+        <ul id="more-posts" class="space-y-2 text-sm"></ul>
+      </section>
+
+      <footer class="mt-10 flex items-center justify-center space-x-6 text-xs text-neutral-700">
+        <a href="https://github.com/scott" class="flex items-center space-x-1 hover:underline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+          </svg>
+          <span>GitHub</span>
+        </a>
+        <a href="https://linkedin.com/in/optimizeit" class="flex items-center space-x-1 hover:underline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854V1.146zm4.943 12.248V6.169H2.542v7.225h2.401zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248-.822 0-1.359.54-1.359 1.248 0 .694.521 1.248 1.327 1.248h.016zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016a5.54 5.54 0 0 1 .016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225h2.4z" />
+          </svg>
+          <span>LinkedIn</span>
+        </a>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        var list = document.getElementById('more-posts');
+        if (!list) return;
+
+        var parts = window.location.pathname.split('/').filter(function (p) { return p.length > 0; });
+        var last = parts[parts.length - 1];
+        var currentSlug = (last === 'index.html' ? parts[parts.length - 2] : last) || '';
+
+        fetch('../posts.json')
+          .then(function (r) { return r.json(); })
+          .then(function (posts) {
+            var others = posts.filter(function (p) { return p.slug !== currentSlug; }).slice(0, 5);
+            if (others.length === 0) {
+              list.parentElement.style.display = 'none';
+              return;
+            }
+            list.innerHTML = others.map(function (post) {
+              var date = new Date(post.date + 'T00:00:00').toLocaleDateString('en-US', {
+                year: 'numeric', month: 'long', day: 'numeric'
+              });
+              return (
+                '<li class="flex items-baseline space-x-2">' +
+                  '<a href="../' + post.slug + '/" class="hover:underline">' + post.title + '</a>' +
+                  '<span class="text-neutral-600">&middot;</span>' +
+                  '<span class="text-neutral-600">' + date + '</span>' +
+                '</li>'
+              );
+            }).join('');
+          })
+          .catch(function () { list.parentElement.style.display = 'none'; });
+      })();
+    </script>
+  </body>
+</html>
