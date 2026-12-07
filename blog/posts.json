@@ -1,5 +1,11 @@
 [
   {
+    "slug": "importers-safe-to-run-twice",
+    "title": "Every Importer in My Dashboard Is Safe to Run Twice",
+    "date": "2026-12-07",
+    "description": "Agents retry, rerun, and pass the wrong file, so the importers in my X dashboard either write everything or nothing, never double count, and say exactly what they expected when the input is wrong."
+  },
+  {
     "slug": "agents-get-a-narrow-door",
     "title": "My Agent Can Draft Posts. It Cannot Publish Them.",
     "date": "2026-11-04",
