@@ -1,5 +1,11 @@
 [
   {
+    "slug": "health-check-when-not-what",
+    "title": "My Dashboard's Health Check Tells My Agent When, Not What",
+    "date": "2026-12-10",
+    "description": "The health endpoint in my X dashboard answers the questions an agent actually needs for monitoring (which build, what time, and when data last landed) and deliberately returns none of the data itself."
+  },
+  {
     "slug": "agents-get-a-narrow-door",
     "title": "My Agent Can Draft Posts. It Cannot Publish Them.",
     "date": "2026-11-04",
