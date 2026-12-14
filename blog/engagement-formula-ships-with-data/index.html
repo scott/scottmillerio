@@ -1,0 +1,116 @@
+<html lang="en">
+  <head>
+    <title>My Dashboard Ships Its Engagement Formula With the Data - Scott Miller</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="The engagement score in my X dashboard is a plain weighted sum, and the API returns the weights alongside every response so any agent or person reading the numbers can explain exactly why a day scored what it did.">
+    <meta property="og:title" content="My Dashboard Ships Its Engagement Formula With the Data">
+    <meta property="og:description" content="The engagement score in my X dashboard is a plain weighted sum, and the API returns the weights alongside every response so any agent or person reading the numbers can explain exactly why a day scored what it did.">
+    <meta property="og:image" content="https://scottmiller.io/blog/engagement-formula-ships-with-data/cover.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://scottmiller.io/blog/engagement-formula-ships-with-data/cover.jpg">
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+
+  <body class="font-mono" style="background-image:url('../../topo.png');">
+    <div class="max-w-3xl mx-auto px-4 py-10 md:py-16">
+      <header class="mb-8">
+        <a href="../" class="text-sm hover:underline">&larr; back to blog</a>
+        <h1 class="text-2xl font-bold mt-4 mb-1">My Dashboard Ships Its Engagement Formula With the Data</h1>
+        <div class="text-sm text-neutral-700">December 14, 2026</div>
+        <p class="mt-2 text-neutral-800">The engagement score in my X dashboard is a plain weighted sum, and the API returns the weights alongside every response so any agent or person reading the numbers can explain exactly why a day scored what it did.</p>
+        <img src="cover.jpg" width="1200" height="630" alt="Charts and metrics on a laptop screen" class="mt-4 w-full rounded-lg shadow">
+      </header>
+
+      <article class="bg-white/90 shadow rounded-lg p-6 md:p-8 space-y-4 max-w-prose mx-auto">
+<p>Every analytics tool I have used eventually shows me a number I can&#39;t explain. Some score goes up or down, there is a little colored arrow next to it, and when I ask why, the honest answer is &#34;the formula is proprietary&#34; or &#34;it&#39;s a blend of signals.&#34; That is fine for a product that wants me to keep checking it. It is not fine for a tool I built for myself, and it gets worse once an agent is the one reading the numbers back to me.</p>
+<p>So when I added an engagement score to xstats, the small self-hosted dashboard I use to track my X accounts, I set one rule for it. The formula has to be simple enough to write on one line, and the data has to carry that line with it.</p>
+<h2>The whole formula</h2>
+<p>Here it is, exactly as it appears in the README:</p>
+<pre class="overflow-x-auto text-sm bg-neutral-100 p-3 rounded"><code>score = 3×comments + 4×new_followers + 2×reshares + 1×likes</code></pre>
+<p>That&#39;s all of it. Comments are the reply count. Likes are the like count. Reshares are reposts, which for live data means retweets plus quotes. New followers is the change from the previous day&#39;s follower snapshot.</p>
+<p>The weights are an opinion, and I&#39;m comfortable with that. They say a new follower matters most to me, a reply matters more than a repost, and a like is the cheapest signal of the four. You could argue for different numbers. The point is that you can see them, so you can argue at all.</p>
+<p>What isn&#39;t in the formula matters just as much. Impressions show up on each day and in the hover card as context, but they don&#39;t scale the score. I didn&#39;t want a day to look great just because one post got shown to a lot of people who scrolled past it.</p>
+<h2>The weights travel with the data</h2>
+<p>This is the part I&#39;d actually recommend to anyone building a metric that an agent will touch. The <code>GET /api/data</code> response includes the weights once, as their own field:</p>
+<pre class="overflow-x-auto text-sm bg-neutral-100 p-3 rounded"><code>&quot;engagement_weights&quot;: {&quot;comments&quot;: 3, &quot;new_followers&quot;: 4, &quot;reshares&quot;: 2, &quot;likes&quot;: 1}</code></pre>
+<p>Each day in the follower history then carries its own <code>engagement</code> object with the components and the total. Nothing about the score lives only in the frontend code or only in my head.</p>
+<p>That changes what an agent can do with it. When I ask why last Tuesday&#39;s bar is tall, an agent reading the API doesn&#39;t have to guess or go spelunking through the Go source. It has the weights and the inputs in the same payload, so it can do the arithmetic in front of me. &#34;Four new followers is 16 points, five replies is 15, the rest is likes.&#34; If the explanation doesn&#39;t add up to the bar, one of us has a bug, and that&#39;s a much better conversation than a shrug.</p>
+<p>It also means changing the weights later is honest. If I ever decide a repost deserves 3 instead of 2, the response will say so, and anything reading it picks up the change without someone remembering to update a doc.</p>
+<h2>A day is a real calendar day</h2>
+<p>The second thing I had to pin down was what &#34;a day&#34; means. X timestamps are in UTC. I live in Mountain Time. A post I write at 11:30 at night is 5:30 the next morning in UTC, and if the score counted it on that UTC day, my chart would quietly shift my late posts onto the wrong bar.</p>
+<p>So posts are summed on the calendar day of their <code>created_at</code> in a configured time zone, which defaults to America/Denver. A bare date with no time is treated as that calendar day and is not shifted. Today&#39;s bar is marked as in progress, because the hourly ingest can still re-push it, and the page labels it that way instead of pretending the number is final.</p>
+<p>None of this is clever. It&#39;s just written down, which turns out to be the hard part. Before these rules were in the README, &#34;which day does this post belong to&#34; was the kind of question I&#39;d have answered differently depending on when you asked me.</p>
+<h2>Small rules that keep it honest</h2>
+<p>A handful of other rules keep the score from lying in quiet ways, and each one is a sentence in the README:</p>
+<ul>
+<li>A follower drop can make a day&#39;s score negative. The hover card shows the negative value and the chart draws no bar, rather than clamping it to zero and hiding the drop.</li>
+<li>Each post is counted once, from its latest snapshot, so re-pushing a day replaces the old numbers instead of double counting them.</li>
+<li><code>score_delta</code> compares a day to the average of earlier snapshot days in the previous seven calendar days, and zero and negative days are included in that average. Backfilled days are left out of every window.</li>
+<li><code>top_post</code> for a day is the post with the most post-level points, with ties broken by more impressions and then the lower post id, so the same data always picks the same post.</li>
+</ul>
+<p>That last one looks fussy, but it&#39;s the kind of detail that matters when an agent is comparing two runs. If the tie break were random, the &#34;top post&#34; could change between two reads of identical data, and I&#39;d waste time chasing a difference that was never real.</p>
+<h2>Why I bother</h2>
+<p>I build most of this with an agent writing the code, and I&#39;ve learned that agents are very good at producing numbers and much less reliable at explaining where a number came from unless the explanation is sitting right there. A score with hidden weights invites a confident, plausible, made-up story about why it moved.</p>
+<p>A score with its weights in the response invites arithmetic instead. That&#39;s the trade I want. I&#39;d rather have a metric that is a little naive and fully explainable than a sophisticated one that nobody, human or agent, can check.</p>
+<p>The engagement bar on my dashboard is not a deep model of my audience. It is four counts, four weights, and a calendar. But when it moves, I can say exactly why, and so can anything else that reads it. For a tool I actually use every day, that has turned out to be worth more than the score itself.</p>
+      </article>
+
+      <section class="mt-10 bg-white/90 shadow rounded-lg p-6 md:p-8 max-w-prose mx-auto">
+        <h2 class="text-sm font-bold text-neutral-700 mb-3">More posts</h2>
+        <ul id="more-posts" class="space-y-2 text-sm"></ul>
+      </section>
+
+      <footer class="mt-10 flex items-center justify-center space-x-6 text-xs text-neutral-700">
+        <a href="https://github.com/scott" class="flex items-center space-x-1 hover:underline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+          </svg>
+          <span>GitHub</span>
+        </a>
+        <a href="https://linkedin.com/in/optimizeit" class="flex items-center space-x-1 hover:underline">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854V1.146zm4.943 12.248V6.169H2.542v7.225h2.401zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248-.822 0-1.359.54-1.359 1.248 0 .694.521 1.248 1.327 1.248h.016zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016a5.54 5.54 0 0 1 .016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225h2.4z" />
+          </svg>
+          <span>LinkedIn</span>
+        </a>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        var list = document.getElementById('more-posts');
+        if (!list) return;
+
+        var parts = window.location.pathname.split('/').filter(function (p) { return p.length > 0; });
+        var last = parts[parts.length - 1];
+        var currentSlug = (last === 'index.html' ? parts[parts.length - 2] : last) || '';
+
+        fetch('../posts.json')
+          .then(function (r) { return r.json(); })
+          .then(function (posts) {
+            var others = posts.filter(function (p) { return p.slug !== currentSlug; }).slice(0, 5);
+            if (others.length === 0) {
+              list.parentElement.style.display = 'none';
+              return;
+            }
+            list.innerHTML = others.map(function (post) {
+              var date = new Date(post.date + 'T00:00:00').toLocaleDateString('en-US', {
+                year: 'numeric', month: 'long', day: 'numeric'
+              });
+              return (
+                '<li class="flex items-baseline space-x-2">' +
+                  '<a href="../' + post.slug + '/" class="hover:underline">' + post.title + '</a>' +
+                  '<span class="text-neutral-600">&middot;</span>' +
+                  '<span class="text-neutral-600">' + date + '</span>' +
+                '</li>'
+              );
+            }).join('');
+          })
+          .catch(function () { list.parentElement.style.display = 'none'; });
+      })();
+    </script>
+  </body>
+</html>

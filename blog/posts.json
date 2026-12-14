@@ -1,5 +1,11 @@
 [
   {
+    "slug": "engagement-formula-ships-with-data",
+    "title": "My Dashboard Ships Its Engagement Formula With the Data",
+    "date": "2026-12-14",
+    "description": "The engagement score in my X dashboard is a plain weighted sum, and the API returns the weights alongside every response so any agent or person reading the numbers can explain exactly why a day scored what it did."
+  },
+  {
     "slug": "agents-get-a-narrow-door",
     "title": "My Agent Can Draft Posts. It Cannot Publish Them.",
     "date": "2026-11-04",
