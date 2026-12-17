@@ -1,5 +1,14 @@
 [
   {
+    "slug": "agent-chat-flicker-not-the-framework",
+    "title": "My Agent Chat Flickered, and the Framework Wasn't the Problem",
+    "date": "2026-12-17",
+    "summary": "When my streaming agent chat started flickering, the tempting fix was a React rewrite, but the real cause was how often I replaced the same few nodes on the page.",
+    "description": "When my streaming agent chat started flickering, the tempting fix was a React rewrite, but the real cause was how often I replaced the same few nodes on the page.",
+    "tags": ["agents", "ai-engineering", "web", "htmx", "castagent"],
+    "cover": "cover.jpg"
+  },
+  {
     "slug": "agents-get-a-narrow-door",
     "title": "My Agent Can Draft Posts. It Cannot Publish Them.",
     "date": "2026-11-04",
