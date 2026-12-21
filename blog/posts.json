@@ -1,5 +1,14 @@
 [
   {
+    "slug": "agents-never-read-their-own-keys",
+    "title": "My Agents Use API Keys They Never Get to Read",
+    "date": "2026-12-21",
+    "summary": "Giving a coding agent a shell and an API key in the same process is asking for a leak, so I split the environment, scrubbed the shell, and kept connection tokens off the machine altogether.",
+    "description": "Giving a coding agent a shell and an API key in the same process is asking for a leak, so I split the environment, scrubbed the shell, and kept connection tokens off the machine altogether.",
+    "tags": ["agents", "ai-engineering", "security", "castagent"],
+    "cover": "cover.jpg"
+  },
+  {
     "slug": "agents-get-a-narrow-door",
     "title": "My Agent Can Draft Posts. It Cannot Publish Them.",
     "date": "2026-11-04",
