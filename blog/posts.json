@@ -1,5 +1,11 @@
 [
   {
+    "slug": "watch-a-folder-not-an-api",
+    "title": "The Simplest Integration for an Agent Is a Watched Folder",
+    "date": "2026-12-24",
+    "description": "Instead of wiring every script and agent into a publishing API, I pointed a folder watch at a directory so dropping a Markdown file becomes the whole integration."
+  },
+  {
     "slug": "agents-get-a-narrow-door",
     "title": "My Agent Can Draft Posts. It Cannot Publish Them.",
     "date": "2026-11-04",
