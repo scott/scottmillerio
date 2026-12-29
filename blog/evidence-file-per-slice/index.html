@@ -14,14 +14,14 @@
         <a href="../" class="text-sm hover:underline">&larr; back to blog</a>
         <h1 class="text-2xl font-bold mt-4 mb-1">Every Slice of My Side Project Ships With an Evidence File</h1>
         <div class="text-sm text-neutral-700">December 29, 2026</div>
-        <p class="mt-2 text-neutral-800">In Hearthlog, each slice of work has to come with an evidence file that maps every done-when item to a test or a command output, and that one habit changed how I review what coding agents build.</p>
+        <p class="mt-2 text-neutral-800">In Ledge, each slice of work has to come with an evidence file that maps every done-when item to a test or a command output, and that one habit changed how I review what coding agents build.</p>
       </header>
 
       <article class="bg-white/90 shadow rounded-lg p-6 md:p-8 space-y-4 max-w-prose mx-auto">
 <figure class="space-y-2">
   <img src="cover.jpg" alt="A neat stack of off-white grid paper held by a matte black binder clip on a dark walnut desk beside a brushed steel fountain pen and a ceramic espresso cup under warm desk-lamp light, with a blurred dark monitor in the background" width="1280" height="720" class="w-full h-auto rounded border border-neutral-200">
 </figure>
-<p>Hearthlog is a small self-hosted log search tool for Go apps that I&#39;ve been building in the open at github.com/scott/hearthlog. The stack is deliberately boring: one Go service, SQLite with full-text search, server-rendered HTML with htmx, no frontend build step. Coding agents write most of the code, working from a plan I wrote and an AGENTS.md file that tells them how the repo works.</p>
+<p>Ledge is a small self-hosted log search tool for Go apps that I&#39;ve been building in the open at github.com/scott/ledge. The stack is deliberately boring: one Go service, SQLite with full-text search, server-rendered HTML with htmx, no frontend build step. Coding agents write most of the code, working from a plan I wrote and an AGENTS.md file that tells them how the repo works.</p>
 <p>The plan is split into twelve slices, numbered 00 through 11, each one a GitHub issue with explicit dependencies. Slice 02 is the walking skeleton, slice 03 is the logging SDK, slice 04 is the SQLite writer, and so on up to slice 11, which has to prove the whole thing installs from the docs alone. That part isn&#39;t unusual. Lots of people break work into issues.</p>
 <p>The part that has paid off the most is a rule I added almost as an afterthought. A slice isn&#39;t done when the code compiles or when the agent says it&#39;s done. It&#39;s done when there is an evidence file in <code>docs/evidence/</code> that maps every done-when item in the plan to a specific test or a specific command output.</p>
 <h2>What an evidence file actually looks like</h2>
