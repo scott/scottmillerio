@@ -56,12 +56,8 @@ Any static file server works (`npx serve`, `caddy file-server`, etc.).
 
 ## Editing the home page
 
-`index.html` at the repo root. The home page has a short bio, a Side projects
-list, and a Recent posts list. Edit the bio and side projects in `index.html`.
-Recent posts are rendered in the browser from `blog/posts.json` (the five
-newest entries), so publishing a post does not require a home page edit. The
-HTML also includes a static fallback list of the posts that were current
-when the home page was last edited.
+`index.html` at the repo root. The home page has a short bio, links to
+GitHub, LinkedIn, X, and the blog, and a Side projects list. Edit and commit.
 
 ## Blog post format (quick reference)
 
@@ -159,11 +155,9 @@ and `../../` lands at the site root.
   background; the rest of the page shows topo.
 - Pretty URLs: one folder per post, each with its own `index.html`. No
   rewrites needed — works on any static host.
-- The post list, "More posts" section, and home page Recent posts list are
-  rendered client-side from `posts.json` by a small inline `<script>`.
-  `<noscript>` fallbacks are included on the blog index for SEO and no-JS
-  visitors. The home page keeps a static fallback list in the HTML, which
-  the script replaces after `posts.json` loads.
+- The post list and "More posts" section are rendered client-side from
+  `posts.json` by a small inline `<script>`. `<noscript>` fallbacks are
+  included on the blog index for SEO and no-JS visitors.
 - Dates are stored as ISO `YYYY-MM-DD` and rendered as e.g. "July 8, 2026"
   via `toLocaleDateString` (with a `T00:00:00` suffix to avoid timezone
   off-by-one).
