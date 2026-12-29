@@ -3,7 +3,7 @@
     "slug": "evidence-file-per-slice",
     "title": "Every Slice of My Side Project Ships With an Evidence File",
     "date": "2026-12-29",
-    "description": "In Hearthlog, each slice of work has to come with an evidence file that maps every done-when item to a test or a command output, and that one habit changed how I review what coding agents build."
+    "description": "In Ledge, each slice of work has to come with an evidence file that maps every done-when item to a test or a command output, and that one habit changed how I review what coding agents build."
   },
   {
     "slug": "agents-that-sleep",
