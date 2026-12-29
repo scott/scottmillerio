@@ -56,8 +56,8 @@ Any static file server works (`npx serve`, `caddy file-server`, etc.).
 
 ## Editing the home page
 
-`index.html` at the repo root. The home page is a single centered card with a
-short bio and links to projects. Edit and commit.
+`index.html` at the repo root. The home page has a short bio, links to
+GitHub, LinkedIn, X, and the blog, and a Side projects list. Edit and commit.
 
 ## Blog post format (quick reference)
 
